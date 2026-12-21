@@ -59,6 +59,15 @@ li.me{background:var(--hl);font-weight:bold}
 .up[disabled]:hover{background:var(--bg)}
 .pop{position:fixed;pointer-events:none;color:var(--red);font-weight:bold;transform:translateX(-50%);animation:pop .7s forwards}
 @keyframes pop{to{transform:translate(-50%,-50px);opacity:0}}
+.tog{display:flex;align-items:center;margin:0 0 10px;font-size:13px;cursor:pointer}
+.tog input{width:auto;margin:0 8px 0 0}
+.bm{display:flex;gap:6px;margin-bottom:8px}
+.bm button{flex:1}
+.bm .on{background:var(--dred)}
+#lunar{position:fixed;width:58px;height:58px;padding:0;border:0;background:none;z-index:9;animation:bob .9s infinite alternate}
+#lunar:hover{background:none}
+#lunar svg{width:100%;height:100%;fill:#e0b25a;filter:drop-shadow(0 0 6px #e0b25a)}
+@keyframes bob{to{transform:translateY(-8px)}}
 </style>
 </head>
 <body>
@@ -70,7 +79,7 @@ li.me{background:var(--hl);font-weight:bold}
 <a class="card" href="#dino"><b>VAMPIRE RUN</b><span>Le dino de Chrome, version vampire. Classement.</span></a>
 <a class="card" href="#wordle"><b>DRACU'DLE</b><span>Un mot par jour, six essais.</span></a>
 <a class="card" href="#flappy"><b>BAT FLAP</b><span>Un flappy bird avec une chauve-souris. Classement.</span></a>
-<a class="card" href="#clicker"><b>BLOOD CLICKER</b><span>Récolte du sang, recrute des serviteurs. Classement.</span></a>
+<a class="card" href="#clicker"><b>BLOOD CLICKER</b><span id="hc">Récolte du sang, recrute des serviteurs. Classement.</span></a>
 </section>
 
 <section id="v-dino" hidden>
@@ -97,12 +106,23 @@ li.me{background:var(--hl);font-weight:bold}
 </section>
 <section id="v-clicker" hidden>
 <a class="back" href="#hub">← Retour</a>
+<label class="tog"><input type="checkbox" id="tom"><span>Mode hématophobe friendly (tomate &amp; ketchup)</span></label>
 <div id="cl-n">0</div>
 <div class="help" id="cl-r" style="text-align:center"></div>
-<button id="drop" aria-label="Récolter du sang"><svg viewBox="0 0 100 100"><path d="M50 6C50 6 18 46 18 66a32 32 0 0 0 64 0C82 46 50 6 50 6Z"/></svg></button>
+<div class="help" id="cl-b" style="text-align:center;color:var(--red);min-height:1.2em"></div>
+<button id="drop" aria-label="Récolter"></button>
+<div class="help" id="cl-msg" style="text-align:center;min-height:1.3em"></div>
+<h2>Améliorations</h2><div id="store"></div>
+<h2>Bâtiments</h2>
+<div class="bm"><button data-n="1" class="on">×1</button><button data-n="10">×10</button><button data-n="100">×100</button></div>
 <div id="ups"></div>
+<h2>Ascension</h2>
+<div class="help" id="as-h"></div>
+<div id="as-i" style="margin:8px 0"></div>
+<button id="asc" class="up"></button>
+<div id="hv" style="margin-top:10px"></div>
 <h2>Classement</h2><div class="msg" id="m3">Chargement…</div><ol id="l3"></ol>
-<p class="help">Le classement compte le sang total récolté. Ta progression est sauvegardée sur cet appareil.</p>
+<p class="help" id="cl-h"></p>
 </section>
 </main>
 
@@ -307,36 +327,124 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='ArrowUp')jumpEnd();if(e.code==='ArrowDown')duck(false)});
 
 /* ================= BLOOD CLICKER ================= */
-const UP=[{id:'fang',n:'Crocs affûtés',d:'+1 sang par clic',b:15,m:1.6},
-{id:'bat',n:'Chauve-souris',d:'+1 sang / s',b:50,m:1.15,s:1},
-{id:'ghoul',n:'Goule',d:'+5 sang / s',b:300,m:1.15,s:5},
-{id:'crypt',n:'Crypte',d:'+25 sang / s',b:2000,m:1.15,s:25},
-{id:'castle',n:'Château',d:'+120 sang / s',b:15000,m:1.15,s:120},
-{id:'count',n:'Le Comte',d:'+700 sang / s',b:120000,m:1.15,s:700}];
-let CL={blood:0,total:0,own:{}},clT=Date.now(),clSent=0;
-const own=u=>CL.own[u.id]||0,cost=u=>Math.ceil(u.b*Math.pow(u.m,own(u))),cpc=()=>1+own(UP[0]),cps=()=>UP.reduce((a,u)=>a+(u.s?u.s*own(u):0),0);
-try{const sv=JSON.parse(localStorage.getItem('cl_save')||'null');if(sv&&typeof sv.blood==='number'){CL={blood:sv.blood,total:sv.total||0,own:sv.own||{}};clT=sv.t||Date.now()}}catch(e){}
+const BLD=[['Chauve-souris',15,.1],['Goule',100,1],['Loup-garou',1100,8],['Banque du sang',12e3,47],['Crypte',13e4,260],['Sorcière',14e5,1400],['Manoir',2e7,7800],['Château',33e7,44e3],['Cathédrale noire',51e8,26e4],['Laboratoire',75e9,16e5],['Portail infernal',1e12,1e7],['Machine à remonter le temps',14e12,65e6],['Le Comte',17e13,43e7],['Nuit éternelle',21e14,29e8]].map(([n,b,s],i)=>({i,n,b,s}));
+const HV=[{id:'h1',n:'Éveil nocturne',d:'Production ×1,1',lv:1,c:1,p:1.1},
+{id:'h2',n:'Doigts de la nuit',d:'Clics ×2',lv:1,c:2},
+{id:'h3',n:'Héritage',d:'Chaque vie commence avec 1 000 sang',lv:1,c:3},
+{id:'h4',n:'Lune persistante',d:'Les gouttes lunaires apparaissent 2× plus souvent',lv:2,c:5},
+{id:'h5',n:'Ailes éternelles',d:'Chauves-souris et Goules ×3',lv:2,c:8},
+{id:'h6',n:'Mémoire du Comte',d:'Bâtiments 5 % moins chers',lv:3,c:15},
+{id:'h7',n:'Appétit insatiable',d:'Production ×1,25',lv:3,c:25,p:1.25},
+{id:'h8',n:'Sommeil du Comte',d:'Gains hors ligne jusqu’à 8 h au lieu de 1 h',lv:4,c:50},
+{id:'h9',n:'Frénésie royale',d:'Les bonus lunaires durent 2× plus longtemps',lv:5,c:100},
+{id:'h10',n:'Trône écarlate',d:'Production ×2',lv:6,c:250,p:2},
+{id:'h11',n:'Éternité',d:'Production ×3',lv:8,c:1000,p:3}];
+const TIER=['Affûtage','Renfort','Malédiction','Bénédiction','Héritage'],RQ=[1,5,25,50,100],RC=[10,50,500,5e3,5e4];
+const UPG=[];
+BLD.forEach(X=>RQ.forEach((q,k)=>UPG.push({id:'u'+X.i+'_'+k,n:X.n+' : '+TIER[k],d:X.n+' : production ×2',c:X.b*RC[k],ok:()=>own(X)>=q,t:'b'})));
+[100,500,5e3,5e4,5e6,5e8].forEach((c,k)=>UPG.push({id:'k'+k,n:['Crocs affûtés','Crocs d’acier','Crocs de cristal','Crocs ancestraux','Crocs maudits','Crocs divins'][k],d:'Clics ×2',c,ok:()=>CL.total>=c/4,t:'k'}));
+[[5e4,.01],[5e6,.02],[5e8,.05]].forEach(([c,p],k)=>UPG.push({id:'p'+k,n:['Morsure vorace','Morsure insatiable','Morsure du Comte'][k],d:'Chaque clic rapporte en plus '+p*100+' % de ta production par seconde',c,ok:()=>CL.total>=c/4,t:'p',p}));
+[[5e5,1e5],[5e7,1e7],[5e9,1e9],[5e11,1e11]].forEach(([c,r],k)=>UPG.push({id:'g'+k,n:['Lune rouge','Lune noire','Éclipse','Nuit sans fin'][k],d:'Production globale ×1,25',c,ok:()=>CL.total>=r,t:'g'}));
+
+let CL={blood:0,total:0,allTime:0,own:{},up:{},h:{},asc:0,gE:0,gS:0},clT=Date.now(),clSent=0,TOM=false,BM=1,buffs=[],lunarEl=null,nextL=Date.now()+30e3,stKey='',ascArm=0,msgT=0;
+try{TOM=localStorage.getItem('cl_tom')==='1'}catch(e){}
+try{const sv=JSON.parse(localStorage.getItem('cl_save')||'null');
+ if(sv&&typeof sv.blood==='number'){
+  if(sv.v===2)CL=Object.assign(CL,sv);
+  else{CL.total=CL.allTime=sv.total||0;CL.blood=CL.total}
+  clT=sv.t||Date.now()}}catch(e){}
+
+const own=X=>CL.own['b'+X.i]||0,hasU=id=>CL.up[id],hasH=id=>CL.h[id];
+const tx=t=>TOM?t.replace(/sang/g,'ketchup').replace(/Sang/g,'Ketchup'):t;
+const bMul=i=>{let m=1;for(let k=0;k<5;k++)if(hasU('u'+i+'_'+k))m*=2;if(i<2&&hasH('h5'))m*=3;return m};
+const gMul=()=>{let m=1;UPG.forEach(u=>{if(u.t==='g'&&hasU(u.id))m*=1.25});HV.forEach(h=>{if(h.p&&hasH(h.id))m*=h.p});return m*(1+.01*CL.gE)};
+const rawCps=()=>BLD.reduce((a,X)=>a+X.s*own(X)*bMul(X.i),0);
+const buff=t=>buffs.filter(b=>b.t===t&&b.end>Date.now()).reduce((a,b)=>a*b.m,1);
+const cps=()=>rawCps()*gMul()*buff('p');
+const cpc=()=>{let k=1,p=0;UPG.forEach(u=>{if(hasU(u.id)){if(u.t==='k')k*=2;if(u.t==='p')p+=u.p}});if(hasH('h2'))k*=2;return(k*(1+.01*CL.gE)+rawCps()*gMul()*p)*buff('c')};
+const bcost=(X,n)=>{const m=1.15;return Math.ceil(X.b*(hasH('h6')?.95:1)*Math.pow(m,own(X))*(Math.pow(m,n)-1)/(m-1))};
+const ascGain=()=>Math.max(0,Math.floor(Math.cbrt(CL.allTime/1e6))-CL.gE);
 const nf=new Intl.NumberFormat('fr',{notation:'compact',maximumFractionDigits:1});
 const fmt=n=>n<1000?String(Math.floor(n)):nf.format(n);
-const clN=document.getElementById('cl-n'),clR=document.getElementById('cl-r'),drop=document.getElementById('drop'),upsEl=document.getElementById('ups');
-UP.forEach(u=>{const b=document.createElement('button'),l=document.createElement('span'),nm=document.createElement('b'),ds=document.createElement('small'),r=document.createElement('span');
- b.className='up';l.append(nm,ds);b.append(l,r);b.addEventListener('click',()=>{const c=cost(u);if(CL.blood>=c){CL.blood-=c;CL.own[u.id]=own(u)+1;clSave();clRender()}});upsEl.append(b);u.el={b,nm,ds,r}});
+const fd=n=>n<10?(Math.round(n*10)/10).toString().replace('.',','):fmt(n);
+const add=g=>{CL.blood+=g;CL.total+=g;CL.allTime+=g};
+const icon=()=>TOM?'<svg viewBox="0 0 100 100"><circle cx="50" cy="58" r="38"/><path d="M50 14l-9 14-15-4 12 11-6 14 18-8 18 8-6-14 12-11-15 4z" fill="#3f8a3f" stroke="none"/></svg>':'<svg viewBox="0 0 100 100"><path d="M50 6C50 6 18 46 18 66a32 32 0 0 0 64 0C82 46 50 6 50 6Z"/></svg>';
+
+const $=id=>document.getElementById(id);
+const clN=$('cl-n'),clR=$('cl-r'),clB=$('cl-b'),clMsg=$('cl-msg'),drop=$('drop'),storeEl=$('store'),upsEl=$('ups'),hvEl=$('hv'),asc=$('asc'),tomEl=$('tom');
+function say(t){clMsg.textContent=tx(t);clearTimeout(msgT);msgT=setTimeout(()=>clMsg.textContent='',7000)}
+function mkBtn(onc){const b=document.createElement('button'),l=document.createElement('span'),nm=document.createElement('b'),ds=document.createElement('small'),r=document.createElement('span');b.className='up';l.append(nm,ds);b.append(l,r);b.addEventListener('click',onc);return{b,nm,ds,r}}
+function clSave(){try{localStorage.setItem('cl_save',JSON.stringify(Object.assign({},CL,{v:2,t:Date.now()})))}catch(e){}}
+function clSync(){const v=Math.floor(CL.allTime);if(v>clSent&&v>0){clSent=v;submit('scores_clicker',v)}}
+
+BLD.forEach(X=>{X.el=mkBtn(()=>{const c=bcost(X,BM);if(CL.blood>=c){CL.blood-=c;CL.own['b'+X.i]=own(X)+BM;clSave();clRender()}});upsEl.append(X.el.b)});
+HV.forEach(h=>{h.el=mkBtn(()=>{if(!hasH(h.id)&&CL.asc>=h.lv&&CL.gE-CL.gS>=h.c){CL.gS+=h.c;CL.h[h.id]=1;clSave();clRender()}});hvEl.append(h.el.b)});
+document.querySelectorAll('.bm button').forEach(b=>b.addEventListener('click',()=>{BM=+b.dataset.n;document.querySelectorAll('.bm button').forEach(x=>x.classList.toggle('on',x===b));clRender()}));
+
+function stRender(){
+ const av=UPG.filter(u=>!hasU(u.id)&&u.ok()).sort((a,b)=>a.c-b.c).slice(0,10),k=av.map(u=>u.id).join()+TOM;
+ if(k!==stKey){stKey=k;storeEl.textContent='';
+  av.forEach(u=>{u.el=mkBtn(()=>{if(CL.blood>=u.c){CL.blood-=u.c;CL.up[u.id]=1;stKey='';clSave();clRender()}});storeEl.append(u.el.b)});
+  if(!av.length){const e=document.createElement('div');e.className='help';e.textContent='Aucune amélioration disponible pour le moment.';storeEl.append(e)}}
+ av.forEach(u=>{u.el.nm.textContent=tx(u.n);u.el.ds.textContent=tx(u.d);u.el.r.textContent=fmt(u.c);u.el.b.disabled=CL.blood<u.c});
+}
 function clRender(){
  clN.textContent=fmt(CL.blood);
- clR.textContent='+'+fmt(cps())+' / s · +'+cpc()+' par clic · total '+fmt(CL.total);
- UP.forEach(u=>{const c=cost(u);u.el.nm.textContent=u.n+' ×'+own(u);u.el.ds.textContent=u.d;u.el.r.textContent=fmt(c);u.el.b.disabled=CL.blood<c});
+ clR.textContent=tx('+'+fd(cps())+' sang / s · +'+fd(cpc())+' par clic · total '+fmt(CL.allTime));
+ const t=Date.now();clB.textContent=buffs.filter(b=>b.end>t).map(b=>b.n+' '+Math.ceil((b.end-t)/1000)+' s').join(' · ');
+ stRender();
+ BLD.forEach(X=>{const c=bcost(X,BM);X.el.nm.textContent=tx(X.n)+' ×'+own(X);X.el.ds.textContent=tx('+'+fd(X.s*bMul(X.i)*gMul())+' sang / s chacun');X.el.r.textContent=fmt(c);X.el.b.disabled=CL.blood<c});
+ const g=ascGain(),av=CL.gE-CL.gS;
+ $('as-i').textContent=tx('Niveau d’ascension : '+CL.asc+' · Sang doré : '+av+' · bonus permanent : +'+CL.gE+' % de production');
+ asc.textContent=tx(Date.now()<ascArm?'Confirmer ? Tout sera remis à zéro (+'+g+' sang doré)':g>0?'Ascension : +'+g+' sang doré':'Ascension indisponible (il faut au moins 1 M de sang au total)');
+ asc.disabled=g<1;
+ HV.forEach(h=>{const lock=CL.asc<h.lv,got=hasH(h.id);h.el.nm.textContent=tx(h.n);h.el.ds.textContent=tx(got?'Acquis · '+h.d:lock?'Niveau d’ascension '+h.lv+' requis · '+h.d:h.d);h.el.r.textContent=got?'Acquis':tx(h.c+' sang doré');h.el.b.disabled=got||lock||av<h.c});
 }
-function clSave(){try{localStorage.setItem('cl_save',JSON.stringify({blood:CL.blood,total:CL.total,own:CL.own,t:Date.now()}))}catch(e){}}
-function clSync(){const v=Math.floor(CL.total);if(v>clSent&&v>0){clSent=v;submit('scores_clicker',v)}}
+function applyMode(){
+ tomEl.checked=TOM;drop.innerHTML=icon();stKey='';
+ $('hc').textContent=tx('Récolte du sang, recrute des serviteurs. Classement.');
+ $('as-h').textContent=tx('L’ascension remet tout à zéro, mais te donne du sang doré selon ton sang total récolté. Chaque sang doré = +1 % de production pour toujours, et des améliorations spéciales se débloquent selon ton niveau d’ascension.');
+ $('cl-h').textContent=tx('Le classement compte le sang total récolté, ascensions comprises. Ta progression est sauvegardée sur cet appareil.');
+ clRender();
+}
+tomEl.addEventListener('change',()=>{TOM=tomEl.checked;try{localStorage.setItem('cl_tom',TOM?'1':'0')}catch(e){}applyMode()});
+
 drop.addEventListener('click',e=>{
- const g=cpc(),r=drop.getBoundingClientRect();CL.blood+=g;CL.total+=g;
- const p=document.createElement('span');p.className='pop';p.textContent='+'+g;p.style.left=(e.clientX||r.left+r.width/2)+'px';p.style.top=(e.clientY||r.top)+'px';document.body.append(p);setTimeout(()=>p.remove(),700);
+ const g=cpc(),r=drop.getBoundingClientRect();add(g);
+ const p=document.createElement('span');p.className='pop';p.textContent='+'+fd(g);p.style.left=(e.clientX||r.left+r.width/2)+'px';p.style.top=(e.clientY||r.top)+'px';document.body.append(p);setTimeout(()=>p.remove(),700);
  clRender();
 });
-setInterval(()=>{const t=Date.now(),dt=Math.min(Math.max((t-clT)/1000,0),3600);clT=t;const g=cps()*dt;if(g){CL.blood+=g;CL.total+=g}if(view==='clicker')clRender()},200);
+asc.addEventListener('click',()=>{
+ const g=ascGain();if(g<1)return;
+ if(Date.now()>ascArm){ascArm=Date.now()+5000;clRender();return}
+ CL.asc++;CL.gE+=g;CL.blood=hasH('h3')?1000:0;CL.total=0;CL.own={};CL.up={};ascArm=0;buffs=[];stKey='';clSave();clRender();
+ say('Ascension ! +'+g+' sang doré. Niveau d’ascension '+CL.asc+'.');
+});
+
+/* gouttes lunaires (bonus aléatoires) */
+function killLunar(){if(lunarEl){lunarEl.remove();lunarEl=null}nextL=Date.now()+(45+Math.random()*65)*1000*(hasH('h4')?.5:1)}
+function spawnLunar(){
+ const e=document.createElement('button');e.id='lunar';e.setAttribute('aria-label','Goutte lunaire');e.innerHTML=icon();
+ e.style.left=(8+Math.random()*75)+'vw';e.style.top=(18+Math.random()*55)+'vh';
+ e.addEventListener('click',()=>{lunar();killLunar()});document.body.append(e);lunarEl=e;
+ setTimeout(()=>{if(lunarEl===e)killLunar()},13000);
+}
+function lunar(){
+ const r=Math.random(),D=hasH('h9')?2:1,t=Date.now();
+ if(r<.45){buffs.push({t:'p',m:7,end:t+77e3*D,n:'Frénésie ×7'});say('Frénésie ! Production ×7 pendant '+77*D+' s.')}
+ else if(r<.8){const g=Math.min(CL.blood*.15,cps()*900)+13;add(g);say('Chance ! +'+fmt(g)+' sang.')}
+ else{buffs.push({t:'c',m:777,end:t+13e3*D,n:'Ruée ×777'});say('Ruée ! Clics ×777 pendant '+13*D+' s.')}
+ clRender();
+}
+setInterval(()=>{
+ const t=Date.now(),cap=hasH('h8')?28800:3600,dt=Math.min(Math.max((t-clT)/1000,0),cap);clT=t;
+ const g=cps()*dt;if(g)add(g);
+ buffs=buffs.filter(b=>b.end>t);
+ if(view==='clicker'){if(!lunarEl&&t>nextL)spawnLunar();clRender()}else if(lunarEl)killLunar();
+},200);
 setInterval(clSave,3000);setInterval(clSync,30000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clSave();clSync()}});
-clRender();
+applyMode();
 
 /* ================= Classements ================= */
 let db=null,uid=null;
