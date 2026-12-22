@@ -265,7 +265,7 @@ function hit(){
 function die(){
  state='over';t0=performance.now();
  const s=Math.floor(score);
- if(s>best){best=s;try{localStorage.setItem('vr_best',best)}catch(e){}}
+ if(s>best){best=s;if(!me){try{localStorage.setItem('vr_best',best)}catch(e){}}}
  submit('scores_dino',s);
 }
 function loop(now){
@@ -308,7 +308,7 @@ function fFlap(){
 fcv.addEventListener('pointerdown',e=>{e.preventDefault();fFlap()});
 function fdie(){
  fs='over';ft0=performance.now();
- if(fscore>fbest){fbest=fscore;try{localStorage.setItem('fb_best',fbest)}catch(e){}}
+ if(fscore>fbest){fbest=fscore;if(!me){try{localStorage.setItem('fb_best',fbest)}catch(e){}}}
  submit('scores_flappy',fscore);
 }
 function floop(now){
@@ -414,13 +414,19 @@ BLD.forEach(X=>RQ.forEach((q,k)=>UPG.push({id:'u'+X.i+'_'+k,n:X.n+' : '+TIER[k],
 [[5e4,.01],[5e6,.02],[5e8,.05]].forEach(([c,p],k)=>UPG.push({id:'p'+k,n:['Morsure vorace','Morsure insatiable','Morsure du Comte'][k],d:'Chaque clic rapporte en plus '+p*100+' % de ta production par seconde',c,ok:()=>CL.total>=c/4,t:'p',p}));
 [[5e5,1e5],[5e7,1e7],[5e9,1e9],[5e11,1e11]].forEach(([c,r],k)=>UPG.push({id:'g'+k,n:['Lune rouge','Lune noire','Éclipse','Nuit sans fin'][k],d:'Production globale ×1,25',c,ok:()=>CL.total>=r,t:'g'}));
 
-let CL={blood:0,total:0,allTime:0,own:{},up:{},h:{},asc:0,gE:0,gS:0},clT=Date.now(),clSent=0,TOM=false,BM=1,buffs=[],lunarEl=null,nextL=Date.now()+30e3,stKey='',ascArm=0,msgT=0;
+const freshCL=()=>({blood:0,total:0,allTime:0,own:{},up:{},h:{},asc:0,gE:0,gS:0});
+let CL=freshCL(),clT=Date.now(),clSent=0,TOM=false,BM=1,buffs=[],lunarEl=null,nextL=Date.now()+30e3,stKey='',ascArm=0,msgT=0,clUid=null,cloudReady=false,cloudOK=false,clDirty=false;
 try{TOM=localStorage.getItem('cl_tom')==='1'}catch(e){}
-try{const sv=JSON.parse(localStorage.getItem('cl_save')||'null');
+const clRead=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+function clApply(sv){
+ CL=freshCL();clT=Date.now();
  if(sv&&typeof sv.blood==='number'){
   if(sv.v===2)CL=Object.assign(CL,sv);
   else{CL.total=CL.allTime=sv.total||0;CL.blood=CL.total}
-  clT=sv.t||Date.now()}}catch(e){}
+  clT=sv.t||Date.now()}
+ buffs=[];stKey='';ascArm=0;
+}
+clApply(clRead('cl_save'));   /* mode invité : sauvegarde locale */
 
 const own=X=>CL.own['b'+X.i]||0,hasU=id=>CL.up[id],hasH=id=>CL.h[id];
 const tx=t=>TOM?t.replace(/sang/g,'ketchup').replace(/Sang/g,'Ketchup'):t;
@@ -442,8 +448,10 @@ const $=id=>document.getElementById(id);
 const clN=$('cl-n'),clR=$('cl-r'),clB=$('cl-b'),clMsg=$('cl-msg'),drop=$('drop'),storeEl=$('store'),upsEl=$('ups'),hvEl=$('hv'),asc=$('asc'),tomEl=$('tom');
 function say(t){clMsg.textContent=tx(t);clearTimeout(msgT);msgT=setTimeout(()=>clMsg.textContent='',7000)}
 function mkBtn(onc){const b=document.createElement('button'),l=document.createElement('span'),nm=document.createElement('b'),ds=document.createElement('small'),r=document.createElement('span');b.className='up';l.append(nm,ds);b.append(l,r);b.addEventListener('click',onc);return{b,nm,ds,r}}
-function clSave(){try{localStorage.setItem('cl_save',JSON.stringify(Object.assign({},CL,{v:2,t:Date.now()})))}catch(e){}}
-function clSync(){if(!me||!profile)return;const v=Math.floor(CL.allTime);if(v>clSent&&v>0){clSent=v;submit('scores_clicker',v)}}
+const clKey=()=>clUid?'cl_save_'+clUid:'cl_save';
+const clData=()=>Object.assign({},CL,{v:2,t:Date.now()});
+function clSave(auto){if(clUid&&!cloudReady)return;if(auto!==true)clDirty=true;try{localStorage.setItem(clKey(),JSON.stringify(clData()))}catch(e){}}
+function clSync(){if(!me||!profile||clUid!==me.uid||!cloudReady)return;const v=Math.floor(CL.allTime);if(v>clSent&&v>0){clSent=v;submit('scores_clicker',v)}}
 
 BLD.forEach(X=>{X.el=mkBtn(()=>{const c=bcost(X,BM);if(CL.blood>=c){CL.blood-=c;CL.own['b'+X.i]=own(X)+BM;clSave();clRender()}});upsEl.append(X.el.b)});
 HV.forEach(h=>{h.el=mkBtn(()=>{if(!hasH(h.id)&&CL.asc>=h.lv&&CL.gE-CL.gS>=h.c){CL.gS+=h.c;CL.h[h.id]=1;clSave();clRender()}});hvEl.append(h.el.b)});
@@ -478,7 +486,7 @@ function applyMode(){
 tomEl.addEventListener('change',()=>{TOM=tomEl.checked;try{localStorage.setItem('cl_tom',TOM?'1':'0')}catch(e){}applyMode()});
 
 drop.addEventListener('click',e=>{
- const g=cpc(),r=drop.getBoundingClientRect();add(g);
+ const g=cpc(),r=drop.getBoundingClientRect();add(g);clDirty=true;
  const p=document.createElement('span');p.className='pop';p.textContent='+'+fd(g);p.style.left=(e.clientX||r.left+r.width/2)+'px';p.style.top=(e.clientY||r.top)+'px';document.body.append(p);setTimeout(()=>p.remove(),700);
  clRender();
 });
@@ -510,8 +518,8 @@ setInterval(()=>{
  buffs=buffs.filter(b=>b.end>t);
  if(view==='clicker'){if(!lunarEl&&t>nextL)spawnLunar();clRender()}else if(lunarEl)killLunar();
 },200);
-setInterval(clSave,3000);setInterval(clSync,30000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clSave();clSync()}});
+setInterval(()=>clSave(true),3000);setInterval(()=>{clRetry();clPush();clSync()},60000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clSave(true);clPush(true);clSync()}});
 applyMode();
 
 /* ================= Firebase : comptes + classements ================= */
@@ -555,7 +563,7 @@ async function signup(pseudo,pw){
   me=cred.user;
   try{await setPseudo(pseudo,cred.user)}catch(e){try{await FB.a.deleteUser(cred.user)}catch(_){}me=null;throw e}
  }finally{busy=false}
- boards.forEach(render);
+ boards.forEach(render);loadBests();clSwitch(me).then(clSync);
 }
 async function login(id,pw){
  const mail=id.includes('@');
@@ -589,7 +597,7 @@ function authRender(){
    h('div',{className:'arow'},h('button',{onclick:()=>go(()=>setPseudo(pn.value.trim()))},'Valider mon pseudo'),h('button',{onclick:()=>FB.a.signOut(FB.A)},'Annuler')),msg());
   return}
  add(h('div',{className:'arow'},h('span',{},'Connecté : '),h('b',{},profile.name),
-  h('button',{onclick:()=>{showAcct=!showAcct;authMsg='';authRender()}},'Mon compte'),h('button',{onclick:()=>{showAcct=false;FB.a.signOut(FB.A)}},'Se déconnecter')));
+  h('button',{onclick:()=>{showAcct=!showAcct;authMsg='';authRender()}},'Mon compte'),h('button',{onclick:async()=>{showAcct=false;await clPush(true);FB.a.signOut(FB.A)}},'Se déconnecter')));
  if(showAcct){
   if(me.email&&me.email.endsWith(SYN)){
    const em=h('input',{type:'email',placeholder:'E-mail de récupération',autocomplete:'email'});
@@ -612,12 +620,54 @@ async function initFB(){
   auth.onAuthStateChanged(FB.A,async u=>{
    me=u;if(busy)return;profile=null;
    if(u){try{const p=await f.getDoc(f.doc(FB.db,'users',u.uid));profile=p.exists()?p.data():null}catch(e){}}
-   authRender();boards.forEach(render);clSync();
+   authRender();boards.forEach(render);loadBests();clSwitch(u).then(clSync);
   });
  }catch(e){setBoards('Impossible de joindre Firebase.');authBox.textContent='';authBox.append(h('div',{className:'help'},'Firebase est injoignable.'))}
 }
 /* Ouvre une "run" : le serveur horodate le début de partie, et les règles de sécurité
    refusent tout score impossible à atteindre dans le temps écoulé depuis ce début. */
+/* Records (HI) : ceux du compte connecté, ou ceux de l'appareil en mode invité */
+async function loadBests(){
+ best=0;fbest=0;
+ if(!me){try{best=+localStorage.getItem('vr_best')||0;fbest=+localStorage.getItem('fb_best')||0}catch(e){}}
+ else if(FB){
+  const f=FB.f,u=me.uid;
+  try{
+   const [a,b]=await Promise.all([f.getDoc(f.doc(FB.db,'scores_dino',u)),f.getDoc(f.doc(FB.db,'scores_flappy',u))]);
+   if(me&&me.uid===u){best=a.exists()?a.data().score:0;fbest=b.exists()?b.data().score:0}
+  }catch(e){}
+ }
+ draw();fdraw();
+}
+/* Blood Clicker : une sauvegarde PAR COMPTE (cloud + cache local propre au compte) */
+async function clFetch(uid){
+ try{const d=await FB.f.getDoc(FB.f.doc(FB.db,'saves',uid));return{ok:true,v:d.exists()?JSON.parse(d.data().d):null}}
+ catch(e){return{ok:false,v:null}}
+}
+async function clSwitch(u){
+ const uid=u?u.uid:null;
+ if(uid===clUid&&(uid===null||cloudReady))return;
+ clUid=uid;cloudReady=false;cloudOK=false;
+ if(!uid){clApply(clRead('cl_save'));clRender();return}
+ clApply(null);clRender();
+ const r=await clFetch(uid);
+ if(clUid!==uid)return;
+ const key=x=>x?(x.allTime||x.total||0):-1;
+ let pick=[r.v,clRead('cl_save_'+uid)].filter(x=>x&&typeof x.blood==='number').sort((x,y)=>key(y)-key(x))[0];
+ if(!pick){const g=clRead('cl_save');if(g&&typeof g.blood==='number'){pick=g;try{localStorage.removeItem('cl_save')}catch(e){}}}
+ clApply(pick||null);cloudOK=r.ok;cloudReady=true;clSent=Math.floor(CL.allTime);
+ clSave();clPush(true);clRender();
+}
+async function clRetry(){
+ if(!FB||!me||clUid!==me.uid||!cloudReady||cloudOK)return;
+ const r=await clFetch(clUid);if(!r.ok||clUid!==me.uid)return;
+ cloudOK=true;if(r.v&&(r.v.allTime||0)>CL.allTime)clApply(r.v);clDirty=true;
+}
+async function clPush(force){
+ if(!FB||!me||clUid!==me.uid||!cloudReady||!cloudOK||(!clDirty&&!force))return;
+ const f=FB.f;clDirty=false;
+ try{await f.setDoc(f.doc(FB.db,'saves',me.uid),{d:JSON.stringify(clData()),t:f.serverTimestamp()})}catch(e){clDirty=true}
+}
 function startRun(game){
  if(!FB||!me||!profile)return;
  const f=FB.f;f.setDoc(f.doc(FB.db,'runs',me.uid+'_'+game),{start:f.serverTimestamp()}).catch(()=>{});
